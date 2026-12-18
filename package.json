@@ -1,0 +1,26 @@
+{
+  "name": "vora-image-budget",
+  "version": "0.1.0",
+  "description": "Pi / Gentle Shell extension: keeps requests to image-limited providers (Vora Compute) within their per-request image budget.",
+  "license": "MIT",
+  "author": "kno <linsms@gmail.com>",
+  "private": true,
+  "type": "module",
+  "keywords": ["pi-package", "pi", "pi-extension", "gentle-shell", "vora", "images", "gentle-shell-extension"],
+  "files": ["src", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test --experimental-strip-types \"tests/*.test.ts\""
+  },
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": { "optional": true }
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
