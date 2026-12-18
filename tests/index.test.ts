@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createContextHandler, DEFAULT_CONFIG } from "../src/index.ts";
+import { createContextHandler, DEFAULT_CONFIG, readConfig } from "../src/index.ts";
 
 const MiB = 1024 * 1024;
 
@@ -148,4 +148,101 @@ test("config: disabled or provider not listed leaves messages unchanged; provide
 	assert.equal(run(messages, "vora", { ...DEFAULT_CONFIG, enabled: false }).result, undefined);
 	const other = run(messages, "acme", { ...DEFAULT_CONFIG, providers: ["vora", "acme"] });
 	assert.equal(imageCount(other.result!.messages as any[]), 8);
+});
+
+const bytesOf = (messages: any[]) => Buffer.byteLength(JSON.stringify(messages), "utf8");
+const bigText = (role: string, chars: number) => ({ role, content: "x".repeat(chars), timestamp: 0 });
+
+test("9. request size: a big text history makes the oldest images go until the estimate fits", () => {
+	const config = { ...DEFAULT_CONFIG, maxRequestBytes: 1_000_000 };
+	const messages: any[] = [
+		bigText("user", 400_000),
+		...Array.from({ length: 4 }, (_, i) => userWithImage(i + 1, 200_000)),
+	];
+	const { result, notes } = run(messages, "vora", config);
+	const out = result!.messages as any[];
+	assert.equal(out.length, messages.length);
+	assert.equal(imageCount(out), 2);
+	assert.equal(out[1].content[1].text, "[earlier image omitted: Vora accepts at most 1 MiB per request]");
+	assert.equal(out[2].content[1].text, "[earlier image omitted: Vora accepts at most 1 MiB per request]");
+	assert.equal(out[3].content[1].type, "image");
+	assert.equal(out[4].content[1].type, "image");
+	assert.ok(bytesOf(out) <= config.maxRequestBytes);
+	assert.equal(notes.length, 1);
+	assert.match(notes[0].message, /2 images omitted/);
+});
+
+test("10. request size: text alone over the limit is sent as is, one notification per session", () => {
+	const config = { ...DEFAULT_CONFIG, maxRequestBytes: 1_000_000 };
+	const messages = [bigText("user", 400_000), bigText("assistant", 400_000), bigText("user", 400_000)];
+	const before = structuredClone(messages);
+	const handler = createContextHandler(() => config);
+	const { ctx, notes } = fakeCtx("vora", "session-t");
+	for (let i = 0; i < 3; i++) {
+		const result = handler({ type: "context", messages } as any, ctx);
+		assert.ok(result === undefined || JSON.stringify(result.messages) === JSON.stringify(before));
+	}
+	assert.deepEqual(messages, before);
+	assert.equal(notes.length, 1);
+	assert.match(notes[0].message, /text history/);
+	const other = fakeCtx("vora", "session-u");
+	handler({ type: "context", messages } as any, other.ctx);
+	assert.equal(other.notes.length, 1);
+});
+
+test("10b. request size: images dropped and text still over the limit keeps the text and notifies twice", () => {
+	const config = { ...DEFAULT_CONFIG, maxRequestBytes: 500_000 };
+	const messages: any[] = [bigText("user", 400_000), bigText("assistant", 400_000), userWithImage(1, 1000)];
+	const { result, notes } = run(messages, "vora", config);
+	const out = result!.messages as any[];
+	assert.equal(imageCount(out), 0);
+	assert.equal(out[0].content.length, 400_000);
+	assert.equal(notes.length, 2);
+	assert.match(notes[0].message, /1 image omitted/);
+	assert.match(notes[1].message, /text history/);
+});
+
+test("11. a GIF among PNGs is replaced by the unsupported-format placeholder and costs no budget", () => {
+	const messages: any[] = Array.from({ length: 8 }, (_, i) => userWithImage(i));
+	messages.push({
+		role: "user",
+		content: [{ type: "text", text: "gif" }, { type: "image", data: payload(100), mimeType: "image/gif" }],
+		timestamp: 99,
+	});
+	const { result, notes } = run(messages);
+	const out = result!.messages as any[];
+	assert.equal(imageCount(out), 8);
+	assert.deepEqual(out[8].content[1], { type: "text", text: "[image omitted: image/gif not supported by Vora]" });
+	assert.equal(out.slice(0, 8).every((m) => m.content[1].type === "image"), true);
+	assert.match(notes[0].message, /1 image omitted/);
+});
+
+test("12. image/jpg, image/jpeg, image/webp and upper-case mime types are accepted", () => {
+	const mimes = ["image/jpg", "image/jpeg", "IMAGE/PNG", "image/webp"];
+	const messages = mimes.map((mimeType, i) => ({
+		role: "user",
+		content: [{ type: "image", data: payload(100), mimeType }],
+		timestamp: i,
+	}));
+	assert.equal(run(messages).result, undefined);
+});
+
+test("12b. allowedMimeTypes is honoured and the jpg alias matches a listed jpeg", () => {
+	const config = { ...DEFAULT_CONFIG, allowedMimeTypes: ["image/png"] };
+	const { result } = run([{ role: "user", content: [{ type: "image", data: payload(10), mimeType: "image/jpg" }] }], "vora", config);
+	assert.equal((result!.messages as any[])[0].content[0].text, "[image omitted: image/jpg not supported by Vora]");
+});
+
+test("13. readConfig reads maxRequestBytes and allowedMimeTypes and ignores invalid values", () => {
+	const valid = readConfig({ voraImageBudget: { maxRequestBytes: 123456, allowedMimeTypes: ["image/png"] } });
+	assert.equal(valid.maxRequestBytes, 123456);
+	assert.deepEqual(valid.allowedMimeTypes, ["image/png"]);
+	assert.equal(DEFAULT_CONFIG.maxRequestBytes, 14 * MiB);
+	assert.deepEqual(DEFAULT_CONFIG.allowedMimeTypes, ["image/jpeg", "image/png", "image/webp"]);
+	for (const bad of [-1, 0, "big", null, Number.NaN]) {
+		assert.equal(readConfig({ voraImageBudget: { maxRequestBytes: bad } }).maxRequestBytes, DEFAULT_CONFIG.maxRequestBytes);
+	}
+	for (const bad of ["image/png", [1], [], null]) {
+		assert.deepEqual(readConfig({ voraImageBudget: { allowedMimeTypes: bad } }).allowedMimeTypes, DEFAULT_CONFIG.allowedMimeTypes);
+	}
 });

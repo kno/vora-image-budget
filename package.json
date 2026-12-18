@@ -1,6 +1,6 @@
 {
   "name": "vora-image-budget",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pi / Gentle Shell extension: keeps requests to image-limited providers (Vora Compute) within their per-request image budget.",
   "license": "MIT",
   "author": "kno <linsms@gmail.com>",
