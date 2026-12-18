@@ -4,23 +4,51 @@
   "description": "Pi / Gentle Shell extension: keeps requests to image-limited providers (Vora Compute) within their per-request image budget.",
   "license": "MIT",
   "author": "kno <linsms@gmail.com>",
-  "private": true,
+  "homepage": "https://github.com/kno/vora-image-budget#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kno/vora-image-budget.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kno/vora-image-budget/issues"
+  },
   "type": "module",
-  "keywords": ["pi-package", "pi", "pi-extension", "gentle-shell", "vora", "images", "gentle-shell-extension"],
-  "files": ["src", "README.md", "LICENSE"],
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "gentle-shell",
+    "vora",
+    "images",
+    "gentle-shell-extension"
+  ],
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node --test --experimental-strip-types \"tests/*.test.ts\""
   },
   "pi": {
-    "extensions": ["./src/index.ts"]
+    "extensions": [
+      "./src/index.ts"
+    ]
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
   },
   "peerDependenciesMeta": {
-    "@earendil-works/pi-coding-agent": { "optional": true }
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   }
 }

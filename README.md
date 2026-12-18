@@ -43,8 +43,7 @@ Optional, in `settings.json` (defaults shown):
 ## Install
 
 ```bash
-pi install /Volumes/Externo/gentle/gentle-extensions/packages/vora-image-budget
-# or copy src/index.ts to ~/.pi/agent/extensions/vora-image-budget.ts
+pi install npm:vora-image-budget
 ```
 
 Then restart Pi or run `/reload`.
